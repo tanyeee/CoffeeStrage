@@ -152,7 +152,8 @@ test('purchase date is optional, validates on write, and survives an edit that o
  const repo=make(),a=await repo.add(input);assert.equal(a.purchaseDate,null);
  assert.equal((await repo.edit(a.id,{...input,purchaseDate:'2026-09-20'})).purchaseDate,'2026-09-20');
  assert.equal((await repo.edit(a.id,input)).purchaseDate,'2026-09-20');
- await assert.rejects(repo.edit(a.id,{...input,purchaseDate:'2026-09-30'}),/未来の購入日/);
+ const futureDate = `${new Date().getFullYear()+1}-01-01`;
+ await assert.rejects(repo.edit(a.id,{...input,purchaseDate:futureDate}),/未来の購入日/);
  await assert.rejects(repo.edit(a.id,{...input,purchaseDate:'2026-02-30'}),/正しい購入日/);
  assert.equal((await repo.get(a.id)).purchaseDate,'2026-09-20');await repo.close();
 });
