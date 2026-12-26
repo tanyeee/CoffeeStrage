@@ -4,6 +4,30 @@ async function ready(page){
  await page.goto('/_site/');await page.evaluate(()=>navigator.serviceWorker.ready);
  await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller))).toBe(true);
 }
+test('missing shell recovers online, preserves inventory and works again offline',async({page,context})=>{
+ await ready(page);
+ await page.evaluate(async()=>{
+  const {createRepository}=await import('/_site/db.js');
+  const repo=createRepository();
+  await repo.add({name:'復旧確認',roastDate:'2025-01-01',roastType:'scale',roastValue:2,roastCustom:null});
+  await repo.close();
+  for(const key of await caches.keys())if(key.startsWith('coffee-cellar:/_site/:'))await caches.delete(key);
+ });
+ await page.reload();
+ await expect(page.locator('.bean-group')).toContainText('復旧確認',{timeout:2500});
+ await context.setOffline(true);
+ await page.reload();
+ await expect(page.locator('.bean-group')).toContainText('復旧確認');
+ await page.evaluate(async()=>{
+  const key=(await caches.keys()).find(k=>k.startsWith('coffee-cellar:/_site/:'));
+  await (await caches.open(key)).delete('/_site/app.js');
+ });
+ await page.reload();
+ await expect(page.getByRole('link',{name:'再試行'})).toBeVisible();
+ await context.setOffline(false);
+ await page.getByRole('link',{name:'再試行'}).click();
+ await expect(page.locator('.bean-group')).toContainText('復旧確認');
+});
 test('offline reload, CRUD, presets, backup and CSV work from the deployed subpath',async({page,context})=>{
  await ready(page);await context.setOffline(true);await page.reload();
  await expect(page.getByRole('heading',{name:'在庫'})).toBeAttached();
